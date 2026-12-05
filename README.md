@@ -1,161 +1,125 @@
 # AttentiQ
+## Does Attention Survive Quantization? Trustworthy Deepfake Detection at the Edge
 
-### Does Attention Survive Quantization?
-**Trustworthy Deepfake Detection at the Edge**
-
-**University:** Effat University
-**College:** College of Engineering
-**Department:** Computer Science
-**Course:** CS4085 — Deep Learning
-**Supervisor:** Dr. Naila Marir
+**Institution:** Effat University  
+**Department:** Computer Science  
+**Course:** CS4085 — Deep Learning  
+**Supervisor:** Dr. Naila Marir  
 **Team:** AttentiQ
 
-## Project Overview
+## Project overview
 
-AttentiQ investigates whether attention mechanisms remain effective when deep learning models are compressed using INT8 quantization.
+AttentiQ investigates whether attention-based deepfake detectors preserve detection performance and attention behavior after INT8 post-training static quantization (PTQ). The project evaluates the trade-off between detection quality and computational efficiency, including cross-dataset generalization.
 
-The project focuses on trustworthy and computationally efficient deepfake detection for resource-constrained devices.
+This is a research prototype. It is not a clinical or forensic decision system and should not be treated as proof that an individual video is authentic or manipulated.
 
-Rather than measuring only detection accuracy and inference speed, AttentiQ also investigates attention fidelity: whether quantization changes the visual regions a detector focuses on.
+## Research questions
 
-## Research Questions
+1. How do channel and combined channel-spatial attention compare with a ResNet-18 baseline for deepfake detection?
+2. How does INT8 PTQ affect detection performance, model size, and CPU inference latency?
+3. How similar are attention outputs before and after quantization, and how does attention difference relate to prediction changes?
+4. How well do the evaluated models generalize from FaceForensics++ to Celeb-DF v2?
 
-1. Does CBAM improve deepfake detection compared with the ResNet-18 baseline and the channel-only SE attention control?
-2. How does INT8 quantization affect detection performance, model size, and inference latency?
-3. To what extent does INT8 quantization change channel and spatial attention distributions, and how are these changes associated with prediction differences?
-4. Does the use of attention mechanisms affect cross-dataset generalization in deepfake detection?
+## Model configurations
 
-## Experimental Models
-
-| ID | Architecture | Purpose |
+| ID | Configuration | Role |
 |---|---|---|
-| M0 | ResNet-18 (FP32) | Baseline |
-| C1 | SE-ResNet-18 (FP32) | Channel-attention control |
-| M1 | ResNet-18 + CBAM (FP32) | Combined channel and spatial attention |
-| M2 | M1 with post-training static INT8 quantization | Quantization and efficiency evaluation |
-| M3 | ResNet-18 + QF-CBAM with QAT INT8 | Stretch goal |
+| M0 | ResNet-18, FP32 | Baseline |
+| C1 | SE-ResNet-18, FP32 | Channel-attention control |
+| M1 | ResNet-18 with CBAM, FP32 | Channel and spatial attention |
+| INT8 variants | Static PTQ versions of M0, C1, and M1 | Quantization comparison |
 
-M0, C1, M1, and M2 constitute the core experimental comparison. M3 is an optional extension.
+The primary quantization method was FX graph-mode post-training static quantization using the x86 backend. Calibration used 1,024 training images. M2 refers to the quantized CBAM configuration in the project's milestone terminology; results are reported by architecture and precision to avoid ambiguity.
 
-## Datasets
+## Datasets and data handling
 
-**Primary dataset: FaceForensics++ (FF++)**
+### FaceForensics++
 
-The current dataset contains:
+FaceForensics++ was used for model development and the held-out test evaluation. The prepared face-crop dataset contains 9,982 valid images: 7,982 training, 1,000 validation, and 1,000 test images. The validation and test sets each contain 500 real and 500 fake images.
 
-- 500 original videos.
-- 500 manipulated videos generated using the Deepfakes method.
-- c23 compression level.
-- 1,000 videos in total.
+Preprocessing included sampling 10 frames per video, YuNet face detection with a 0.70 confidence threshold, selecting the largest detected face, square cropping with a 15% margin, resizing to 224 × 224, RGB conversion, and ImageNet normalization. Splits were source-group-aware with random seed 42.
 
-**External evaluation dataset: Celeb-DF v2**
+### Celeb-DF v2
 
-Planned for cross-dataset generalization evaluation.
+Celeb-DF v2 was used for external cross-dataset evaluation. The official test list contained 518 videos (178 real and 340 fake). Video predictions were obtained by averaging frame-level fake probabilities and applying a 0.5 threshold.
 
-**Fallback dataset:** DFDC Preview, if access to Celeb-DF v2 is unavailable.
+**Dataset files, videos, face crops, and private checkpoints are not included in this repository.** Users must obtain datasets from their official sources and comply with the applicable terms of use. FaceForensics++ is restricted to permitted research/educational use; consult its official terms before use.
 
-Dataset files are not distributed through this repository.
+## FaceForensics++ held-out test results
 
-## Dataset Preparation
+Metrics are percentages. Confusion matrices use `[[TN, FP], [FN, TP]]`.
 
-Dataset preparation and initial preprocessing have been completed for the current FF++ subset.
+| Model | Precision | Recall | F1 | Accuracy |
+|---|---:|---:|---:|---:|
+| M0 FP32 | 92.49 | 96.00 | 94.21 | 94.10 |
+| M0 INT8 | 93.49 | 94.80 | 94.14 | 94.10 |
+| C1 FP32 | 95.29 | 93.00 | 94.13 | 94.20 |
+| C1 INT8 | 96.43 | 91.80 | 94.06 | 94.20 |
+| M1 FP32 | 95.92 | 94.00 | 94.95 | 95.00 |
+| M1 INT8 | 96.10 | 93.60 | 94.83 | 94.90 |
 
-The preparation pipeline includes:
+The M1 FP32 model achieved the highest accuracy and F1 on this test set. INT8 quantization produced small changes in these metrics; the effect differed by architecture and metric.
 
-- Video metadata extraction and analysis.
-- Exact duplicate checking using SHA-256 hashing.
-- Near-duplicate screening using perceptual hashing.
-- Visual review of candidate near-duplicate pairs.
-- Source-group-aware train, validation, and test splitting.
-- Face detection and extraction using OpenCV YuNet.
-- Face cropping and resizing to 224 × 224 pixels.
-- Integrity verification of the extracted face crops.
+## Celeb-DF v2 external evaluation
 
-### Dataset Splitting
+Video-level metrics are percentages except AUC.
 
-The dataset was divided using an 80:10:10 ratio and a fixed random seed of 42.
+| Model | Accuracy | Precision | Recall | F1 | AUC |
+|---|---:|---:|---:|---:|---:|
+| M0 FP32 | 70.46 | 74.29 | 84.12 | 78.90 | 0.7176 |
+| M0 INT8 | 68.73 | 74.45 | 79.71 | 76.99 | 0.7076 |
+| C1 FP32 | 62.93 | 81.90 | 55.88 | 66.43 | 0.7354 |
+| C1 INT8 | 62.93 | 82.17 | 55.59 | 66.32 | 0.7259 |
+| M1 FP32 | 56.56 | 77.51 | 47.65 | 59.02 | 0.6424 |
+| M1 INT8 | 55.60 | 76.96 | 46.18 | 57.72 | 0.6438 |
 
-| Split | Source Groups | Videos |
-|---|---:|---:|
-| Training | 200 | 800 |
-| Validation | 25 | 100 |
-| Testing | 25 | 100 |
-| **Total** | **250** | **1,000** |
+External performance is lower and varies by architecture. M0 has the strongest external accuracy, recall, and F1 among these configurations, while C1 has the highest AUC. These results demonstrate a cross-dataset generalization gap and should not be interpreted as universal model performance.
 
-Splitting was performed at the source-group level to prevent related original and manipulated videos from appearing in different subsets.
+## Attention fidelity
 
-### Face Extraction Results
+Attention fidelity was evaluated by comparing FP32 and INT8 attention outputs using cosine similarity, Pearson correlation, and mean absolute error (MAE). Prediction agreement was also measured on the 1,000-image FaceForensics++ test set.
 
-- Frames attempted: 10,000.
-- Successfully detected faces: 9,982.
-- Face detection rate: 99.82%.
-- Failed detections: 18.
-- Missing crop files: 0.
-- Invalid images or dimensions: 0.
+| Model | Attention modules | Cosine similarity range | Pearson correlation range | MAE range |
+|---|---:|---:|---:|---:|
+| C1 | 8 | 0.999283–0.999996 | 0.988245–0.999827 | 0.001186–0.016123 |
+| M1 | 16 | 0.998919–0.999990 | 0.981268–0.999461 | 0.001783–0.019076 |
 
-All extracted face crops were resized to 224 × 224 pixels. Failed detections were recorded in the extraction metadata rather than replaced with artificial samples.
+Prediction agreement was 98.40% for C1 (984/1,000) and 98.90% for M1 (989/1,000). Attention error was higher on average for samples whose predictions changed. This is an association, not evidence that attention changes caused prediction changes.
 
-## Evaluation Metrics
+## Computational efficiency
 
-### Detection Performance
+The reported measurements were collected on CPU using one thread; they are not edge-device benchmarks.
 
-- AUC
-- F1-score
-- Accuracy
-- Precision
-- Recall
+| Model | FP32 size | INT8 size | Batch-1 FP32 latency | Batch-1 INT8 latency | Speedup |
+|---|---:|---:|---:|---:|---:|
+| M0 | 42.71 MB | 10.79 MB | 91.131 ms | 30.030 ms | 3.03× |
+| C1 | 43.07 MB | 10.94 MB | 115.962 ms | 47.959 ms | 2.42× |
+| M1 | 43.06 MB | 10.96 MB | 108.801 ms | 59.968 ms | 1.81× |
 
-### Computational Efficiency
+INT8 reduced checkpoint size by approximately 74.5–74.8% in these measurements. Latency depends on hardware, software versions, thread settings, and batch size; reproduce measurements on the target deployment device before making edge-performance claims.
 
-- Model size
-- Parameter count
-- Multiply-accumulate operations (MACs)
-- Peak memory usage
-- CPU and edge-device inference latency
+## Method summary
 
-### Attention Fidelity
+- Backbone: ResNet-18 with ImageNet-pretrained initialization.
+- Attention: SE channel attention and CBAM channel-spatial attention.
+- Training: AdamW, learning rate 1e-4, five epochs for the reported model runs.
+- Labels: real = 0, fake = 1.
+- Input: 3 × 224 × 224 RGB images with ImageNet normalization.
+- Quantization: FX graph-mode static PTQ, x86 backend, calibrated on 1,024 training images.
+- Detection metrics: accuracy, precision, recall, F1, and AUC where reported.
+- Attention metrics: cosine similarity, Pearson correlation, MAE, and prediction agreement.
+- Efficiency metrics: checkpoint size and CPU latency.
 
-- Attention-map cosine similarity
-- Top-20% attention-region intersection over union (IoU)
-- Prediction-flip rate
-- Grad-CAM visualizations
-
-## Experimental Pipeline
-
-1. Prepare and preprocess the FaceForensics++ dataset.
-2. Train the ResNet-18 baseline and attention-based models.
-3. Apply post-training static INT8 quantization to M1.
-4. Compare detection performance and computational efficiency.
-5. Analyze attention distributions before and after quantization.
-6. Evaluate cross-dataset generalization using an external dataset.
-7. Benchmark inference on edge hardware when available.
-8. Investigate quantization-friendly attention as an optional extension.
-
-## Tools and Technologies
-
-- Python
-- PyTorch
-- torchvision
-- OpenCV
-- NumPy and Pandas
-- Google Colab
-- VS Code
-- Git and GitHub
-- ONNX Runtime / PyTorch quantization tools
-
-## Repository Structure
+## Repository structure
 
 ```text
-AttentiQ-code/
-├── data/
-│   ├── raw/
-│   ├── processed/
-│   └── splits/
-├── docs/
-├── notebooks/
+AttentiQ/
+├── data/                 # Download/preparation utilities; no dataset payloads
+├── docs/                 # Project documentation
+├── notebooks/            # Research notebooks (when included)
 ├── results/
-│   ├── figures/
-│   └── metrics/
+│   ├── figures/          # Safe aggregate plots/diagrams only
+│   └── metrics/          # Safe aggregate result tables only
 ├── src/
 │   ├── preprocessing/
 │   ├── models/
@@ -165,42 +129,18 @@ AttentiQ-code/
 └── .gitignore
 ```
 
-Dataset files, generated face crops, and model checkpoints are excluded from GitHub.
+## Reproducibility and limitations
 
-## Team Members
+This repository should contain source code, configuration, documentation, and aggregate results only. Dataset files and private model checkpoints are excluded. The current public repository snapshot may not contain every training, model, quantization, and evaluation implementation used in the experiments; do not assume full end-to-end reproducibility until those source files and their dependencies are added.
+
+The experiments use a limited dataset setup and a specific evaluation protocol. External generalization is imperfect. CPU latency is not a substitute for benchmarking on an actual edge device. Attention similarity metrics measure numerical similarity of attention outputs; they do not, by themselves, establish that the model's explanations are faithful or causally responsible for predictions.
+
+## Team
 
 - Kamar Bdair
 - Layan Ziyadah
 - Faisal Shamsi
-- Sedra Aljundi
+- Sedra Al-Jundi
 
-**Supervisor:** Dr. Naila Marir
-
-## Project Status
-
-**Completed:**
-- Research proposal and literature review.
-- Initial FaceForensics++ dataset acquisition.
-- Video metadata analysis.
-- Exact and near-duplicate screening.
-- Source-group-aware dataset splitting.
-- Face detection and extraction.
-- Face-crop integrity audit.
-
-**Remaining:**
-- Model implementation and training.
-- Baseline and attention-model evaluation.
-- INT8 quantization.
-- Attention-fidelity analysis.
-- Cross-dataset evaluation.
-- Edge-device benchmarking.
-
-No model-performance or quantization results are claimed at this stage.
-
-## Research Objective
-
-To investigate whether computational efficiency can be improved through INT8 quantization while preserving the detection performance and attention behavior of attention-enhanced deepfake detection models.
-
-## Acknowledgment
-
-Developed by Team AttentiQ at Effat University under the supervision of Dr. Naila Marir.
+**Supervisor:** Dr. Naila Marir  
+**Institution:** Effat University
