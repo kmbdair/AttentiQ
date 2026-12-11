@@ -1,0 +1,5 @@
+Model,Attention,Quantization,Accuracy (%),Precision (%),Recall (%),F1-score (%),Model Size (MB),Parameters,MACs (G),FLOPs (G),Latency per Image (ms),Peak Memory Increase (MB)
+M0_FP32,None,FP32,94.1,92.49,96.0,94.21,42.71,11177538,1.8235,3.647,86.9044,195.41
+C1_FP32,SE,FP32,94.2,95.29,93.0,94.13,43.07,11266618,,,,
+M1_FP32,CBAM,FP32,95.0,95.92,94.0,94.95,43.06,11265362,1.8245,3.649,89.6865,195.89
+M2_INT8,CBAM,INT8 PTQ,94.9,96.1,93.6,94.83,10.96,11260562,,,51.6751,36.75
