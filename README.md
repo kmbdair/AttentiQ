@@ -7,20 +7,24 @@
 **Supervisor:** Dr. Naila Marir  
 **Team:** AttentiQ
 
-## Project overview
+---
 
-AttentiQ investigates whether attention-based deepfake detectors preserve detection performance and attention behavior after INT8 post-training static quantization (PTQ). The project evaluates the trade-off between detection quality and computational efficiency, including cross-dataset generalization.
+## Project Overview
+
+AttentiQ investigates whether attention-based deepfake detection models preserve detection performance and attention behavior after INT8 post-training static quantization (PTQ).
+
+The project evaluates the trade-off between detection quality and computational efficiency, with particular attention to attention-map fidelity, prediction agreement, CPU inference latency, and cross-dataset generalization.
 
 This is a research prototype. It is not a clinical or forensic decision system and should not be treated as proof that an individual video is authentic or manipulated.
 
-## Research questions
+## Research Questions
 
 1. How do channel and combined channel-spatial attention compare with a ResNet-18 baseline for deepfake detection?
 2. How does INT8 PTQ affect detection performance, model size, and CPU inference latency?
 3. How similar are attention outputs before and after quantization, and how does attention difference relate to prediction changes?
 4. How well do the evaluated models generalize from FaceForensics++ to Celeb-DF v2?
 
-## Model configurations
+## Model Configurations
 
 | ID | Configuration | Role |
 |---|---|---|
@@ -29,40 +33,84 @@ This is a research prototype. It is not a clinical or forensic decision system a
 | M1 | ResNet-18 with CBAM, FP32 | Channel and spatial attention |
 | INT8 variants | Static PTQ versions of M0, C1, and M1 | Quantization comparison |
 
-The primary quantization method was FX graph-mode post-training static quantization using the x86 backend. Calibration used 1,024 training images. M2 refers to the quantized CBAM configuration in the project's milestone terminology; results are reported by architecture and precision to avoid ambiguity.
+The primary quantization method was FX graph-mode post-training static quantization using the x86 backend. Calibration used 1,024 training images.
 
-## Datasets and data handling
+M2 refers to the quantized CBAM configuration in the project's milestone terminology. Results are reported by architecture and precision to avoid ambiguity.
+
+## Datasets and Data Handling
 
 ### FaceForensics++
 
-FaceForensics++ was used for model development and the held-out test evaluation. The prepared face-crop dataset contains 9,982 valid images: 7,982 training, 1,000 validation, and 1,000 test images. The validation and test sets each contain 500 real and 500 fake images.
+FaceForensics++ was used for model development and held-out test evaluation.
 
-Preprocessing included sampling 10 frames per video, YuNet face detection with a 0.70 confidence threshold, selecting the largest detected face, square cropping with a 15% margin, resizing to 224 × 224, RGB conversion, and ImageNet normalization. Splits were source-group-aware with random seed 42.
+The prepared face-crop dataset contains 9,982 valid images:
+
+| Split | Images |
+|---|---:|
+| Training | 7,982 |
+| Validation | 1,000 |
+| Test | 1,000 |
+| **Total** | **9,982** |
+
+The validation and test sets each contain 500 real and 500 fake images.
+
+Preprocessing included:
+
+- Sampling 10 frames per video.
+- YuNet face detection with a 0.70 confidence threshold.
+- Selecting the largest detected face.
+- Square cropping with a 15% margin.
+- Resizing to 224 × 224.
+- RGB conversion.
+- ImageNet normalization.
+
+Splits were source-group-aware with random seed 42.
 
 ### Celeb-DF v2
 
-Celeb-DF v2 was used for external cross-dataset evaluation. The official test list contained 518 videos (178 real and 340 fake). Video predictions were obtained by averaging frame-level fake probabilities and applying a 0.5 threshold.
+Celeb-DF v2 was used for external cross-dataset evaluation.
 
-**Dataset files, videos, face crops, and private checkpoints are not included in this repository.** Users must obtain datasets from their official sources and comply with the applicable terms of use. FaceForensics++ is restricted to permitted research/educational use; consult its official terms before use.
+The official test list contained 518 videos:
 
-## FaceForensics++ held-out test results
+- 178 real videos.
+- 340 fake videos.
 
-Metrics are percentages. Confusion matrices use `[[TN, FP], [FN, TP]]`.
+Video predictions were obtained by averaging frame-level fake probabilities and applying a 0.5 threshold.
 
-| Model | Precision | Recall | F1 | Accuracy |
+**Dataset files, videos, face crops, and private checkpoints are not included in this repository.** Users must obtain datasets from their official sources and comply with the applicable terms of use. FaceForensics++ is restricted to permitted research and educational use; consult its official terms before use.
+
+## FaceForensics++ Three-Seed Evaluation
+
+The FP32 models were evaluated using three random seeds: 123, 456, and 789.
+
+Results are reported as mean ± sample standard deviation across the three seeds. Metrics are percentages.
+
+| Model | Accuracy | Precision | Recall | F1 |
 |---|---:|---:|---:|---:|
-| M0 FP32 | 92.49 | 96.00 | 94.21 | 94.10 |
-| M0 INT8 | 93.49 | 94.80 | 94.14 | 94.10 |
-| C1 FP32 | 95.29 | 93.00 | 94.13 | 94.20 |
-| C1 INT8 | 96.43 | 91.80 | 94.06 | 94.20 |
-| M1 FP32 | 95.92 | 94.00 | 94.95 | 95.00 |
-| M1 INT8 | 96.10 | 93.60 | 94.83 | 94.90 |
+| M0 FP32 | 94.43 ± 1.81 | 94.98 ± 4.17 | 94.00 ± 1.78 | 94.43 ± 1.67 |
+| C1 FP32 | 96.30 ± 1.31 | 96.57 ± 0.47 | 96.00 ± 2.23 | 96.28 ± 1.35 |
+| M1 FP32 | 95.17 ± 0.15 | 95.77 ± 1.22 | 94.53 ± 1.01 | 95.14 ± 0.10 |
 
-The M1 FP32 model achieved the highest accuracy and F1 on this test set. INT8 quantization produced small changes in these metrics; the effect differed by architecture and metric.
+C1 achieved the highest mean accuracy and F1-score across the three seeds. M1 showed the lowest variability in accuracy and F1, indicating more consistent results across the evaluated runs.
 
-## Celeb-DF v2 external evaluation
+### M1 INT8 PTQ Evaluation
 
-Video-level metrics are percentages except AUC.
+M1 was also evaluated after INT8 post-training static quantization across the same three seeds.
+
+| Seed | Accuracy | Precision | Recall | F1 | Checkpoint Size |
+|---|---:|---:|---:|---:|---:|
+| 123 | 94.40 | 93.87 | 95.00 | 94.43 | 11.02 MB |
+| 456 | 95.30 | 96.70 | 93.80 | 95.23 | 11.02 MB |
+| 789 | 94.60 | 95.70 | 93.40 | 94.53 | 11.02 MB |
+| **Mean ± SD** | **94.77 ± 0.46** | **95.42 ± 1.42** | **94.07 ± 0.80** | **94.73 ± 0.40** | **11.02 MB** |
+
+The mean accuracy difference between M1 FP32 and M1 INT8 was -0.40 percentage points. The accuracy change across the three seeds was -0.60, 0.00, and -0.60 percentage points, respectively.
+
+These results indicate that M1 retained similar detection performance after quantization under the evaluated test conditions.
+
+## Celeb-DF v2 External Evaluation
+
+The following results are from the earlier external cross-dataset evaluation. Video-level metrics are percentages except AUC.
 
 | Model | Accuracy | Precision | Recall | F1 | AUC |
 |---|---:|---:|---:|---:|---:|
@@ -73,53 +121,116 @@ Video-level metrics are percentages except AUC.
 | M1 FP32 | 56.56 | 77.51 | 47.65 | 59.02 | 0.6424 |
 | M1 INT8 | 55.60 | 76.96 | 46.18 | 57.72 | 0.6438 |
 
-External performance is lower and varies by architecture. M0 has the strongest external accuracy, recall, and F1 among these configurations, while C1 has the highest AUC. These results demonstrate a cross-dataset generalization gap and should not be interpreted as universal model performance.
+External performance is lower and varies by architecture. M0 achieved the strongest external accuracy, recall, and F1 among these configurations, while C1 achieved the highest AUC.
 
-## Attention fidelity
+These results demonstrate a cross-dataset generalization gap. Performance on FaceForensics++ should not be interpreted as universal deepfake detection performance.
 
-Attention fidelity was evaluated by comparing FP32 and INT8 attention outputs using cosine similarity, Pearson correlation, and mean absolute error (MAE). Prediction agreement was also measured on the 1,000-image FaceForensics++ test set.
+## Attention Fidelity
 
-| Model | Attention modules | Cosine similarity range | Pearson correlation range | MAE range |
+Attention fidelity was evaluated by comparing FP32 and INT8 attention outputs using:
+
+- Mean Absolute Error (MAE).
+- Cosine similarity.
+- Pearson correlation.
+
+Prediction agreement was also measured on the 1,000-image FaceForensics++ test set.
+
+The three-seed attention experiment evaluated M1 across eight CBAM blocks, each containing channel and spatial attention modules, for a total of 16 attention modules.
+
+### Attention Similarity Results
+
+The following values represent averages across three seeds and the evaluated attention modules.
+
+| Metric | Channel Attention | Spatial Attention |
+|---|---:|---:|
+| Mean MAE | 0.004654 | 0.003790 |
+| Mean Cosine Similarity | 0.999864 | 0.999886 |
+| Mean Pearson Correlation | 0.998296 | 0.990064 |
+
+The results show high numerical similarity between FP32 and INT8 attention outputs. Spatial attention showed slightly higher cosine similarity and lower MAE, while channel attention showed higher Pearson correlation.
+
+The largest MAE was consistently observed in the final block's channel attention.
+
+### Prediction Agreement
+
+| Seed | Prediction Agreement |
+|---|---:|
+| 123 | 99.20% |
+| 456 | 99.20% |
+| 789 | 98.80% |
+| **Mean** | **99.07%** |
+
+Prediction agreement was calculated by comparing FP32 and INT8 predictions over the same test images.
+
+These measurements indicate that most predictions remained unchanged after quantization. Attention similarity metrics measure numerical similarity; they do not independently establish explanation faithfulness or prove that attention changes cause prediction changes.
+
+## Computational Efficiency
+
+The validated three-seed latency experiment evaluated M1 using CPU inference.
+
+Measurements were collected under the following conditions:
+
+- CPU backend: x86.
+- CPU threads: 1.
+- Batch size: 1.
+- Five measurement rounds.
+- 100 measurements per round.
+- 20 warm-up iterations per model per round.
+- Alternating measurement order between FP32 and INT8.
+
+### M1 CPU Latency Results
+
+| Seed | FP32 Median Latency | INT8 Median Latency | Speedup | Latency Reduction |
 |---|---:|---:|---:|---:|
-| C1 | 8 | 0.999283–0.999996 | 0.988245–0.999827 | 0.001186–0.016123 |
-| M1 | 16 | 0.998919–0.999990 | 0.981268–0.999461 | 0.001783–0.019076 |
+| 123 | 63.5254 ms | 45.0428 ms | 1.41× | 29.09% |
+| 456 | 72.6844 ms | 41.8849 ms | 1.74× | 42.37% |
+| 789 | 63.2348 ms | 42.7160 ms | 1.48× | 32.45% |
+| **Mean** | **66.4815 ms** | **43.2146 ms** | **1.54×** | **34.64%** |
 
-Prediction agreement was 98.40% for C1 (984/1,000) and 98.90% for M1 (989/1,000). Attention error was higher on average for samples whose predictions changed. This is an association, not evidence that attention changes caused prediction changes.
+Across the three seeds, INT8 reduced mean CPU latency by approximately 34.64%, with an average speedup of approximately 1.54×.
 
-## Computational efficiency
+These are CPU measurements, not edge-device benchmarks. Actual performance depends on hardware, software versions, thread configuration, and batch size. Measurements should be repeated on the intended deployment device before making edge-performance claims.
 
-The reported measurements were collected on CPU using one thread; they are not edge-device benchmarks.
+## Method Summary
 
-| Model | FP32 size | INT8 size | Batch-1 FP32 latency | Batch-1 INT8 latency | Speedup |
-|---|---:|---:|---:|---:|---:|
-| M0 | 42.71 MB | 10.79 MB | 91.131 ms | 30.030 ms | 3.03× |
-| C1 | 43.07 MB | 10.94 MB | 115.962 ms | 47.959 ms | 2.42× |
-| M1 | 43.06 MB | 10.96 MB | 108.801 ms | 59.968 ms | 1.81× |
+| Component | Description |
+|---|---|
+| Backbone | ResNet-18 with ImageNet-pretrained initialization |
+| Attention | SE channel attention and CBAM channel-spatial attention |
+| Training optimizer | AdamW |
+| Learning rate | 1e-4 |
+| Training duration | Five epochs for the reported model runs |
+| Labels | Real = 0, Fake = 1 |
+| Input | 3 × 224 × 224 RGB images |
+| Normalization | ImageNet normalization |
+| Quantization | FX graph-mode static PTQ |
+| Quantization backend | x86 |
+| Calibration | 1,024 training images |
+| Detection metrics | Accuracy, precision, recall, F1, and AUC where reported |
+| Attention metrics | Cosine similarity, Pearson correlation, MAE, prediction agreement |
+| Efficiency metrics | Checkpoint size and CPU inference latency |
 
-INT8 reduced checkpoint size by approximately 74.5–74.8% in these measurements. Latency depends on hardware, software versions, thread settings, and batch size; reproduce measurements on the target deployment device before making edge-performance claims.
-
-## Method summary
-
-- Backbone: ResNet-18 with ImageNet-pretrained initialization.
-- Attention: SE channel attention and CBAM channel-spatial attention.
-- Training: AdamW, learning rate 1e-4, five epochs for the reported model runs.
-- Labels: real = 0, fake = 1.
-- Input: 3 × 224 × 224 RGB images with ImageNet normalization.
-- Quantization: FX graph-mode static PTQ, x86 backend, calibrated on 1,024 training images.
-- Detection metrics: accuracy, precision, recall, F1, and AUC where reported.
-- Attention metrics: cosine similarity, Pearson correlation, MAE, and prediction agreement.
-- Efficiency metrics: checkpoint size and CPU latency.
-
-## Repository structure
+## Repository Structure
 
 ```text
 AttentiQ/
-├── data/                 # Download/preparation utilities; no dataset payloads
-├── docs/                 # Project documentation
-├── notebooks/            # Research notebooks (when included)
+├── data/
+│   └── # Download and preparation utilities; no dataset payloads
+├── docs/
+│   └── # Project documentation
+├── notebooks/
+│   ├── AttentiQ_Milestone_2.ipynb
+│   ├── AttentiQ_Milestone3_Experiments.ipynb
+│   └── AttentiQ_Three_Seed_Experiments.ipynb
 ├── results/
-│   ├── figures/          # Safe aggregate plots/diagrams only
-│   └── metrics/          # Safe aggregate result tables only
+│   ├── attention_fidelity/
+│   ├── milestone2/
+│   ├── milestone3/
+│   │   ├── figures/
+│   │   └── metrics/
+│   ├── three_seed/
+│   ├── figures/
+│   └── metrics/
 ├── src/
 │   ├── preprocessing/
 │   ├── models/
@@ -129,11 +240,24 @@ AttentiQ/
 └── .gitignore
 ```
 
-## Reproducibility and limitations
+## Reproducibility and Limitations
 
-This repository should contain source code, configuration, documentation, and aggregate results only. Dataset files and private model checkpoints are excluded. The current public repository snapshot may not contain every training, model, quantization, and evaluation implementation used in the experiments; do not assume full end-to-end reproducibility until those source files and their dependencies are added.
+This repository is intended to contain source code, configuration, documentation, notebooks, and aggregate experimental results.
 
-The experiments use a limited dataset setup and a specific evaluation protocol. External generalization is imperfect. CPU latency is not a substitute for benchmarking on an actual edge device. Attention similarity metrics measure numerical similarity of attention outputs; they do not, by themselves, establish that the model's explanations are faithful or causally responsible for predictions.
+Dataset files and private model checkpoints are excluded.
+
+The current public repository snapshot may not contain every training, model, quantization, and evaluation implementation used in the experiments. In particular, the model implementation files and their dependencies must be added and verified before claiming full end-to-end reproducibility.
+
+Other limitations include:
+
+- The experiments use a specific dataset configuration and evaluation protocol.
+- External generalization to Celeb-DF v2 is imperfect.
+- Three random seeds provide a more reliable estimate than a single run but do not establish universal performance.
+- CPU latency is not a substitute for benchmarking on actual edge hardware.
+- Attention similarity measures numerical similarity, not explanation faithfulness or causal responsibility for predictions.
+- INT8 results are specific to the evaluated model, calibration procedure, and software environment.
+
+Results should therefore be interpreted within the scope of the experimental setup.
 
 ## Team
 
