@@ -1,0 +1,2 @@
+Model,Seed,Accuracy (%),Precision (%),Recall (%),F1 (%),TN,FP,FN,TP,Checkpoint Size (MB),CPU Latency Mean (ms),CPU Latency Sample SD (ms),CPU Threads,Batch Size,Warmup Iterations,Measurement Rounds,Measurements Per Round
+M1_QAT_INT8,123,94.4,97.84,90.8,94.19,490,10,46,454,10.97,50.378,0.343,1,1,10,3,50
