@@ -224,18 +224,18 @@ Comparison of FP32 and INT8 median CPU inference latency at batch size 1. INT8 a
 | Component | Description |
 |---|---|
 | Backbone | ResNet-18 with ImageNet-pretrained initialization |
-| Attention | SE channel attention and CBAM channel-spatial attention |
+| Attention | SE channel attention and CBAM channel-spatial attention across the evaluated model variants |
 | Training optimizer | AdamW |
 | Learning rate | 1e-4 |
 | Training duration | Five epochs for the reported model runs |
 | Labels | Real = 0, Fake = 1 |
 | Input | 3 × 224 × 224 RGB images |
 | Normalization | ImageNet normalization |
-| Quantization | FX graph-mode static PTQ |
+| Quantization | FX graph-mode static post-training quantization (PTQ) |
 | Quantization backend | x86 |
-| Calibration | 1,024 training images |
-| Detection metrics | Accuracy, precision, recall, F1, and AUC where reported |
-| Attention metrics | Cosine similarity, Pearson correlation, MAE, prediction agreement |
+| Calibration | 1,024 training images — verify against the official experiment configuration |
+| Detection metrics | Accuracy, precision, recall, F1-score, and AUC where reported |
+| Attention metrics | Cosine similarity, Pearson correlation, mean absolute error (MAE), and prediction agreement |
 | Efficiency metrics | Checkpoint size and CPU inference latency |
 
 ## Repository Structure
@@ -270,22 +270,22 @@ AttentiQ/
 
 ## Reproducibility and Limitations
 
-This repository is intended to contain source code, configuration, documentation, notebooks, and aggregate experimental results.
+This repository contains the project source code, experimental notebooks, documentation, and aggregate results used in the AttentiQ experiments.
 
-Dataset files and private model checkpoints are excluded.
+The FaceForensics++ dataset and private trained model checkpoints are excluded because of storage and dataset-distribution constraints.
 
-The current public repository snapshot may not contain every training, model, quantization, and evaluation implementation used in the experiments. In particular, the model implementation files and their dependencies must be added and verified before claiming full end-to-end reproducibility.
+The notebooks document the experimental procedures and reported results. Reproducing the experiments requires access to the dataset, the corresponding model checkpoints or training procedures, and the specified software environment.
 
-Other limitations include:
+### Experimental limitations
 
-- The experiments use a specific dataset configuration and evaluation protocol.
-- External generalization to Celeb-DF v2 is imperfect.
+- Evaluation was conducted using a specific FaceForensics++ dataset configuration.
+- External generalization to Celeb-DF v2 remains limited.
 - Three random seeds provide a more reliable estimate than a single run but do not establish universal performance.
-- CPU latency is not a substitute for benchmarking on actual edge hardware.
-- Attention similarity measures numerical similarity, not explanation faithfulness or causal responsibility for predictions.
-- INT8 results are specific to the evaluated model, calibration procedure, and software environment.
+- CPU latency measurements do not replace benchmarking on actual edge hardware.
+- Attention similarity measures numerical similarity, not explanation faithfulness or causal responsibility.
+- INT8 results depend on the model, calibration procedure, backend, and software environment.
 
-Results should therefore be interpreted within the scope of the experimental setup.
+Results should be interpreted within the scope of the reported experimental setup.
 
 ## Team
 
