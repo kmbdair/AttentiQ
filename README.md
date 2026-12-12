@@ -145,7 +145,7 @@ Confusion matrix:
 
 ### Interpretation and Limitations
 
-This experiment is exploratory and uses only one random seed. It does not establish that QAT is generally better or worse than PTQ.
+This experiment is exploratory and uses only one random seed (123). Due to computational and time constraints associated with CPU-based QAT training, the experiment could not be extended to the remaining seeds (456 and 789). Therefore, the results do not establish that QAT is generally better or worse than PTQ.
 
 For context, the three-seed M1 INT8 PTQ experiment achieved 94.77 ± 0.46% accuracy and 94.73 ± 0.40% F1. The single-seed QAT result should not be treated as a statistically equivalent comparison.
 
