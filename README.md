@@ -233,7 +233,7 @@ Comparison of FP32 and INT8 median CPU inference latency at batch size 1. INT8 a
 | Normalization | ImageNet normalization |
 | Quantization | FX graph-mode static post-training quantization (PTQ) |
 | Quantization backend | x86 |
-| Calibration | 1,024 training images — verify against the official experiment configuration |
+| Calibration | Training-set calibration subset for static PTQ |
 | Detection metrics | Accuracy, precision, recall, F1-score, and AUC where reported |
 | Attention metrics | Cosine similarity, Pearson correlation, mean absolute error (MAE), and prediction agreement |
 | Efficiency metrics | Checkpoint size and CPU inference latency |
