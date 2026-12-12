@@ -243,29 +243,27 @@ Comparison of FP32 and INT8 median CPU inference latency at batch size 1. INT8 a
 ```text
 AttentiQ/
 ├── data/
-│   └── # Download and preparation utilities; no dataset payloads
 ├── docs/
-│   └── # Project documentation
 ├── notebooks/
 │   ├── AttentiQ_Milestone_2.ipynb
 │   ├── AttentiQ_Milestone3_Experiments.ipynb
 │   └── AttentiQ_Three_Seed_Experiments.ipynb
 ├── results/
-│   ├── attention_fidelity/
-│   ├── milestone2/
-│   ├── milestone3/
-│   │   ├── figures/
-│   │   └── metrics/
-│   ├── three_seed/
-│   ├── figures/
-│   └── metrics/
+│   └── milestone3/
+│       ├── figures/
+│       └── metrics/
 ├── src/
-│   ├── preprocessing/
 │   ├── models/
+│   │   └── resnet18.py
+│   ├── preprocessing/
+│   │   └── dataset.py
 │   ├── training/
+│   │   └── train.py
 │   └── evaluation/
+│       └── metrics.py
+├── .gitignore
 ├── README.md
-└── .gitignore
+└── requirements.txt
 ```
 
 ## Reproducibility and Limitations
