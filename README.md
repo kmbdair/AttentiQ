@@ -108,6 +108,53 @@ The mean accuracy difference between M1 FP32 and M1 INT8 was -0.40 percentage po
 
 These results indicate that M1 retained similar detection performance after quantization under the evaluated test conditions.
 
+## M1 Quantization-Aware Training (QAT)
+
+An exploratory QAT experiment was conducted using M1 (ResNet-18 with CBAM), initialized from the trained FP32 checkpoint for seed 123.
+
+The experiment used FX graph-mode quantization-aware training with the x86 backend. Training was performed on CPU for five epochs. The final epoch checkpoint was converted to an INT8 model for evaluation.
+
+### Converted INT8 QAT Results
+
+| Metric | M1 QAT INT8 |
+|---|---:|
+| Seed | 123 |
+| Accuracy | 94.40% |
+| Precision | 97.84% |
+| Recall | 90.80% |
+| F1-score | 94.19% |
+| Model checkpoint size | 10.97 MB |
+| CPU latency | 50.378 ± 0.343 ms |
+
+Confusion matrix:
+
+| | Predicted Real | Predicted Fake |
+|---|---:|---:|
+| Actual Real | 490 | 10 |
+| Actual Fake | 46 | 454 |
+
+### QAT Training History
+
+| Epoch | Training Loss | Validation Loss | Validation Accuracy |
+|---|---:|---:|---:|
+| 1 | 0.02519 | 0.15313 | 95.00% |
+| 2 | 0.02363 | 0.12308 | 96.00% |
+| 3 | 0.01434 | 0.17768 | 95.20% |
+| 4 | 0.01382 | 0.19033 | 94.20% |
+| 5 | 0.01585 | 0.10998 | 96.60% |
+
+### Interpretation and Limitations
+
+This experiment is exploratory and uses only one random seed. It does not establish that QAT is generally better or worse than PTQ.
+
+For context, the three-seed M1 INT8 PTQ experiment achieved 94.77 ± 0.46% accuracy and 94.73 ± 0.40% F1. The single-seed QAT result should not be treated as a statistically equivalent comparison.
+
+The QAT validation procedure did not disable observers before validation. Consequently, observer statistics may have incorporated validation images. This is a methodological limitation and should be considered when interpreting the result.
+
+QAT CPU latency was measured using 10 warm-up iterations and three rounds of 50 measurements. This differs from the PTQ benchmark protocol of 20 warm-up iterations and five rounds of 100 measurements. Latency values are therefore descriptive and are not a strictly controlled head-to-head comparison.
+
+The converted QAT checkpoint is stored separately from the PTQ checkpoints. The checkpoint itself is not included in this repository.
+
 ## Celeb-DF v2 External Evaluation
 
 The following results are from the earlier external cross-dataset evaluation. Video-level metrics are percentages except AUC.
