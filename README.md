@@ -191,6 +191,34 @@ Across the three seeds, INT8 reduced mean CPU latency by approximately 34.64%, w
 
 These are CPU measurements, not edge-device benchmarks. Actual performance depends on hardware, software versions, thread configuration, and batch size. Measurements should be repeated on the intended deployment device before making edge-performance claims.
 
+## Experimental Figures
+
+The following figures summarize the main experimental findings across model performance, INT8 quantization, attention fidelity, and CPU inference efficiency.
+
+### Figure 1. FP32 Model Performance Comparison
+
+Comparison of M0, C1, and M1 across accuracy, precision, recall, and F1-score. Values represent the mean across three random seeds.
+
+![FP32 Model Comparison](results/milestone3/figures/01_FP32_Model_Comparison.png)
+
+### Figure 2. M1 FP32 vs INT8 Performance
+
+Comparison of M1 performance before and after INT8 post-training quantization (PTQ), using the mean results across three seeds.
+
+![M1 FP32 vs INT8](results/milestone3/figures/02_M1_FP32_vs_INT8.png)
+
+### Figure 3. Attention Fidelity After Quantization
+
+Comparison of attention behavior between FP32 and INT8 M1, including prediction agreement, channel-attention similarity, and spatial-attention similarity.
+
+![Attention Fidelity](results/milestone3/figures/03_Attention_Fidelity.png)
+
+### Figure 4. M1 CPU Inference Latency
+
+Comparison of FP32 and INT8 median CPU inference latency at batch size 1. INT8 achieved a mean latency reduction of 34.64% across three seeds.
+
+![CPU Latency](results/milestone3/figures/04_CPU_Latency.png)
+
 ## Method Summary
 
 | Component | Description |
