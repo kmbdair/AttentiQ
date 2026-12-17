@@ -1,0 +1,221 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage[table]{xcolor}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em T\kern-.1667em\lower.7ex\hbox{E}\kern-.125em X}}
+
+\begin{document}
+
+\title{Does Attention Survive Quantization?\\AttentiQ and Attention Reliability in INT8 Deepfake Detectors}
+
+\author{\IEEEauthorblockN{Kamar Bdair, Layan Ziyadah, Faisal Shamsi, and Sedra Al-Jundi}
+\IEEEauthorblockA{\textit{Effat College of Engineering}\\
+Code: \url{https://github.com/kmbdair/AttentiQ}}}
+
+\maketitle
+
+\begin{abstract}
+Attention modules such as CBAM are expected to help deepfake detectors, but it is unclear whether their behavior survives INT8 post-training quantization (PTQ). We compare ResNet-18 (M0), SE-ResNet-18 (C1) and CBAM-ResNet-18 (M1) in FP32 and INT8 with three seeds each. All are trained on FaceForensics++ Deepfakes c23 and tested on it and, externally, on Celeb-DF v2 (518 videos). CBAM was not the best model. On FaceForensics++, C1 reached 96.30\% accuracy against 95.17\% for M1 and 94.43\% for M0. On Celeb-DF, M1 was the weakest (53.2\% accuracy, AUC 0.60), and every model scored below the 65.6\% (340/518) accuracy of always predicting fake; balanced accuracy was 56 to 63\% and AUC 0.60 to 0.70. INT8 changed FaceForensics++ accuracy by at most 0.30 points and cut single-thread CPU latency by 55 to 63\% in one timing session. Pearson correlation and top-20\% overlap, with different-image and different-seed controls, show that INT8 keeps image-specific attention (M1 spatial Pearson 0.99 against 0.66 for a different image), while cosine similarity is saturated and uninformative. Removing the Grad-CAM region lowered confidence by 0.45 to 0.49 against 0.12 to 0.15 for a random region, but the last-block CBAM map of M1 was a weak indicator (0.10 against 0.35 for Grad-CAM). Attention similarity does not show that an explanation is correct. Results rest on three seeds, one CPU and no edge hardware.
+\end{abstract}
+
+\begin{IEEEkeywords}
+deepfake detection, attention, CBAM, post-training quantization, explanation faithfulness, FaceForensics++, Celeb-DF.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Deepfakes are spreading quickly. The UK Home Office estimates that 8 million deepfakes were shared in 2025, up from 500,000 in 2023 \cite{homeoffice}. In a vendor study of 2,000 UK and US consumers, only 0.1\% classified every real and fake item correctly \cite{iproov}. Automated detectors are needed, ideally light enough for constrained devices \cite{tao,lanzino,karathanasis,defakeq}.
+
+INT8 quantization shrinks storage and speeds up inference, but it can change how a network behaves \cite{rokh,kerkouri}. Attention modules such as CBAM \cite{cbam} direct a network toward informative regions, and accuracy alone would not show whether reduced precision alters this. Attention weights and saliency maps are also unstable under perturbation and initialization noise \cite{seat,woerl}, so a reference scale is needed before a change is called large or small.
+
+We ask whether INT8 PTQ preserves the detection performance and the attention behavior of a CBAM-based detector while improving efficiency. \textbf{H1}: CBAM improves accuracy over ResNet-18 and over the channel-only SE control \cite{se}. \textbf{H2}: INT8 PTQ lowers CPU latency while keeping detection quality and attention similar. Our contributions are (i) a three-seed FP32 and INT8 comparison on FaceForensics++ and on all 518 Celeb-DF videos with video-level uncertainty; (ii) an attention comparison with different-image and different-seed controls; (iii) a region-removal test with random and least-attended controls, reporting Grad-CAM and CBAM maps separately; and (iv) a same-session latency measurement. H1 is not supported, and H2 is supported only on FaceForensics++ with caveats given below.
+
+\section{Related Work}
+Tao et al.\ \cite{tao}, Lanzino et al.\ \cite{lanzino}, Karathanasis et al.\ \cite{karathanasis} and Li et al.\ \cite{defakeq} study lightweight, binary, compressed and quantized deepfake detectors. These works report detection quality and speed; to our knowledge none compares the channel and spatial attention of a detector before and after INT8 quantization. Rokh et al.\ survey quantization \cite{rokh}, and Kerkouri et al.\ study how quantization changes the perceptual field through class activation maps \cite{kerkouri}. Langille et al.\ find 8-bit CNNs robust to noise and occlusion \cite{langille}. Grad-CAM \cite{gradcam} is a common explanation method, and Quantus \cite{quantus} and Zhu et al.\ \cite{zhu} show that faithfulness metrics depend on how inputs are perturbed. Tsigos et al.\ \cite{tsigos} and Momin et al.\ \cite{momin} study explainable deepfake detection. FaceForensics++ \cite{ffpp} covers several manipulations, Celeb-DF \cite{celebdf} exposed weak cross-dataset generalization, and DeepfakeBench \cite{deepfakebench} and DF40 \cite{df40} offer broader benchmarks.
+
+\section{Data and Protocol}
+FaceForensics++ \cite{ffpp} was obtained through the official procedure. It is restricted to non-commercial research, so videos and crops are not redistributed. The main set has 500 original and 500 Deepfakes videos at c23. Ten frames per video were passed to the YuNet detector \cite{yunet} (confidence 0.70), and the largest face was cropped with a 15\% margin and resized to 224$\times$224. Faces were found in 9,982 of 10,000 frames. The 1,000 videos form 250 source groups, split 80/10/10 with seed 42 so that related videos never cross splits. This gives 7,982 training, 1,000 validation and 1,000 test crops (500 real and 500 fake in the test set, from 100 videos).
+
+Celeb-DF v2 \cite{celebdf} is used only for external evaluation: 518 videos (340 fake and 178 real), 9 to 10 frames each, 5,177 frames in total. Three frames had no detected face (one each in three real videos), and every video keeps at least 9 frames. A video score is the mean frame probability, with threshold 0.5. Because 340 of 518 videos are fake, a detector that always answers ``fake'' reaches 65.6\% accuracy, so we also report balanced accuracy and AUC.
+
+\section{Methodology}
+\textbf{Models.} M0 is ResNet-18 \cite{resnet}. C1 adds a squeeze-and-excitation block \cite{se} to each residual block as a channel-attention control. M1 adds CBAM \cite{cbam} to each block (Fig.~\ref{fig:arch}). All start from ImageNet weights with a two-class head and share one recipe: AdamW, learning rate $10^{-4}$, cross-entropy loss, batch size 32 and five epochs, keeping the best validation checkpoint. Seeds are 123, 456 and 789 on the fixed split (PyTorch 2.14.1). We report mean and sample SD over seeds, with fake as the positive class and threshold 0.5. C1 is not a channel-only ablation of CBAM.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/fig1_architecture.png}
+\caption{The three detectors share one ResNet-18 backbone and differ only in the attention module in each of the eight residual blocks. M0 has none, C1 uses SE and M1 uses CBAM. INT8 variants (M0-INT8, C1-INT8, M1-INT8) come from FX graph-mode static PTQ.}
+\label{fig:arch}
+\end{figure}
+
+\textbf{INT8.} Each FP32 model is quantized with PyTorch FX graph-mode static PTQ (x86 backend) using 1,024 balanced training crops as calibration (512 real and 512 fake, seed 2026). We use no quantization-aware training. All INT8 results here come from one rebuild on an AMD EPYC CPU. INT8 outputs depend on the CPU: the same models quantized earlier on an Intel Xeon differ in 3 to 10 of 1,000 decisions per model, while on one machine the rebuild is deterministic (maximum probability difference 0.0). FP32 outputs reproduce to about $10^{-5}$.
+
+\textbf{Attention similarity.} Attention is compared on the 1,000 test crops under three conditions: FP32 versus INT8 of the same model on the same image; the same FP32 model on a different image (a derangement with seed 2026, no self-pairs and no same-video pairs, 510 same-class and 490 cross-class pairs); and two FP32 models that differ only in seed. Gates are the sigmoid outputs of the eight SE modules of C1 and the eight channel and spatial gates of M1; Grad-CAM \cite{gradcam} is computed at the last stage in closed form for the predicted class, because the head is average pooling plus a linear layer. Per-image Pearson correlation and top-20\% overlap (IoU; chance 0.111, or 0.114 for 7$\times$7 maps) are the main metrics. Cosine similarity is computed but is not used as evidence, since it is saturated. Seed-to-seed values for channel-wise gates are not meaningful, because channel indices are not aligned across independently trained networks.
+
+\textbf{Region-removal test.} Following deletion-style tests \cite{rise}, the 20\% most attended pixels (10,035 of 50,176) are replaced by a Gaussian-blurred copy (kernel 41, $\sigma$=10). The drop is the fall in confidence of the originally predicted class. Controls are the least attended 20\% and random smooth regions of equal area (three per image, identical for all models). INT8 models use their own maps. We report Grad-CAM (M0, C1, M1), the last-block CBAM spatial map of M1 (primary) and the mean of its eight spatial maps (sensitivity analysis) as separate families, because they are different explanation methods. Blur baselines can leave the data distribution \cite{zhu}.
+
+\textbf{Statistics.} ``$\pm$'' is the sample SD (n$-$1) over the three seeds. Intervals are 95\% percentile intervals from a video-level cluster bootstrap (1,000 resamples, seed 2026) of the three-seed mean, so frames of one video are not treated as independent. They describe the three trained checkpoints, not a random sample of models. Latency uses batch size 1 and one CPU thread, with 50 warm-up and 300 timed runs per model, seed and format, three rounds in shuffled order, all 18 models in one session.
+
+\section{Results and Discussion}
+\subsection{FaceForensics++}
+Table~\ref{tab:ffpp} gives the main set. C1 has the highest mean accuracy, M1 is second and M0 lowest. M1 varies least over seeds (SD 0.15 against 1.31 for C1 and 1.81 for M0). The gaps between means are comparable to the seed SDs of M0 and C1, and only three seeds were run, so the ordering is not established. H1 is not supported: CBAM did not outperform the SE control.
+
+INT8 changed accuracy by $-$0.30 (M0), $-$0.23 (C1) and $-$0.30 points (M1). The earlier Intel Xeon build gives 94.23, 96.10 and 94.87\% and agrees within 0.2 points; the rebuilt values are used throughout so that every analysis comes from one build.
+
+\begin{table*}[t]
+\caption{FaceForensics++ Deepfakes c23 test (1,000 crops, mean$\pm$SD over three seeds). INT8 is the AMD rebuild.}
+\label{tab:ffpp}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{lccccc|c}
+\hline
+Model & Acc. FP32 & Prec. & Rec. & F1 & AUC & Acc. INT8\\
+\hline
+M0 & 94.43$\pm$1.81 & 94.98$\pm$4.17 & 94.00$\pm$1.78 & 94.43$\pm$1.67 & 0.9877$\pm$0.0085 & 94.13$\pm$1.68\\
+C1 & 96.30$\pm$1.31 & 96.57$\pm$0.47 & 96.00$\pm$2.23 & 96.28$\pm$1.35 & 0.9944$\pm$0.0024 & 96.07$\pm$0.90\\
+M1 & 95.17$\pm$0.15 & 95.77$\pm$1.22 & 94.53$\pm$1.01 & 95.14$\pm$0.10 & 0.9880$\pm$0.0030 & 94.87$\pm$0.47\\
+\hline
+\end{tabular}
+\\[2pt]
+\raggedright\scriptsize Accuracy, precision, recall and F1 in \%. Precision, recall, F1 and AUC are FP32 only.
+\end{table*}
+
+\subsection{Latency}
+Table~\ref{tab:lat} shows INT8 lowering single-thread latency by 55.3 to 62.9\%, a speed-up of 2.2 to 2.7$\times$. The attention models gain less speed, and CBAM adds 3.5 ms in FP32 and 7.7 ms in INT8 over M0. All 18 models were timed in one Colab session on an AMD EPYC 7B12 (2 vCPUs, one thread used). Background activity was logged but not controlled: CPU steal time averaged 0.08\% (maximum 0.71\%), and the load average was 2.59 before and 1.35 after the run. The round-to-round SD of a cell mean is 1.19 ms. Earlier timings on an Intel Xeon (61.5 to 34.6 ms for M0) are not comparable; only the ratios are similar. These timings are not edge-hardware measurements.
+
+\begin{table}[t]
+\caption{CPU latency (batch 1, one thread, mean$\pm$SD over seeds), single session.}
+\label{tab:lat}
+\centering
+\footnotesize
+\begin{tabular}{lcccc}
+\hline
+Model & FP32 (ms) & INT8 (ms) & Reduction & Speed-up\\
+\hline
+M0 & 81.42$\pm$1.28 & 30.17$\pm$0.11 & 62.94$\pm$0.45\% & 2.70$\times$\\
+C1 & 82.37$\pm$0.37 & 32.73$\pm$0.25 & 60.26$\pm$0.14\% & 2.52$\times$\\
+M1 & 84.87$\pm$1.46 & 37.91$\pm$0.06 & 55.32$\pm$0.70\% & 2.24$\times$\\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{External evaluation on Celeb-DF v2}
+Table~\ref{tab:celeb} shows that generalization is weak. Every model is below the always-fake accuracy of 65.64\% (340/518), and balanced accuracy and AUC show only weak discrimination (balanced accuracy 55.6 to 63.1\%, AUC 0.60 to 0.70). Seed variation is large (accuracy SD up to 8.6 points), larger than most between-model gaps. M1 is the worst model: against M0 in FP32 its accuracy is $-$5.79 points (95\% CI $-$8.49 to $-$3.15), balanced accuracy $-$7.04 ($-$9.53 to $-$4.31) and AUC $-$0.101 ($-$0.129 to $-$0.071), and the same holds for INT8. C1 does not differ from M0 (all intervals include zero). CBAM therefore did not improve external performance, and H1 is again not supported.
+
+INT8 lowered Celeb-DF performance for M0 (accuracy $-$2.90 points, CI $-$4.25 to $-$1.54; AUC $-$0.011, CI $-$0.017 to $-$0.005) and for C1 (accuracy $-$1.42, CI $-$2.77 to $-$0.13; AUC $-$0.020, CI $-$0.027 to $-$0.014). For M1 no change was detectable (accuracy $-$0.58, CI $-$1.67 to $+$0.51; AUC $+$0.001). INT8 is therefore not free on external data for the plain and SE models, although the effect is small compared with the seed spread.
+
+\begin{table}[t]
+\caption{Celeb-DF v2, video level (518 videos, three seeds). Accuracy interval is the 95\% video-level bootstrap interval of the three-seed mean.}
+\label{tab:celeb}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llccc}
+\hline
+Model & Acc. (\%) [95\% CI] & Bal. acc. (\%) & AUC\\
+\hline
+M0 FP32 & 58.94$\pm$4.89 [55.34, 62.36] & 63.06$\pm$1.99 & 0.697$\pm$0.017\\
+M0 INT8 & 56.05$\pm$6.30 [52.64, 59.46] & 61.79$\pm$2.04 & 0.686$\pm$0.017\\
+C1 FP32 & 57.98$\pm$3.67 [54.76, 61.26] & 63.08$\pm$3.85 & 0.692$\pm$0.040\\
+C1 INT8 & 56.56$\pm$6.10 [53.09, 59.97] & 61.83$\pm$4.82 & 0.672$\pm$0.044\\
+M1 FP32 & 53.15$\pm$7.79 [49.87, 56.56] & 56.02$\pm$3.48 & 0.596$\pm$0.043\\
+M1 INT8 & 52.57$\pm$8.64 [49.35, 55.98] & 55.57$\pm$4.48 & 0.597$\pm$0.043\\
+\hline
+Always fake & 65.64 & 50.0 & 0.500\\
+Always real & 34.36 & 50.0 & 0.500\\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Attention reliability}
+Fig.~\ref{fig:sim}a and the numbers below compare the three conditions. Cosine similarity is saturated: for channel and spatial maps of different images it is already 0.98 to 0.998, against 0.9998 to 1.0000 for FP32 versus INT8, so it cannot support a claim of reliability and we do not use it.
+
+On Pearson correlation and top-20\% overlap, FP32 versus INT8 on the same image is higher than the different-image control for every map. For M1 spatial attention Pearson is 0.988 against 0.659 for a different image (IoU 0.831 against 0.346); for M1 channel gates 0.998 against 0.921 (IoU 0.913 against 0.746); for C1 SE gates 0.998 against 0.923 (0.947 against 0.830); and for Grad-CAM 0.978 to 0.983 against 0.790 to 0.846 (IoU 0.918 to 0.934 against 0.574 to 0.637). Quantization therefore keeps image-specific attention. The control also shows how little the gates depend on the image: the M1 spatial map is largely a fixed per-model pattern (Pearson 0.661 for same-class and 0.658 for cross-class pairs), whereas channel and SE gates depend somewhat on class (0.96 to 0.98 for same-class, 0.86 to 0.88 for cross-class pairs).
+
+The seed-to-seed reference does not give the simple ordering ``different image $<$ different seed $<$ FP32 versus INT8''. For M1 spatial attention the seed-to-seed Pearson is only 0.219 (IoU 0.192), below the different-image value, and seed-to-seed values for channel and SE gates are near zero (0.010 and $-$0.032), which mainly reflects unaligned channels. Grad-CAM is more repeatable across seeds (Pearson 0.831 to 0.903), but for M1 the seed-to-seed value (0.831) is not above the different-image value (0.846). Independently trained networks thus share little of their internal gate patterns. High FP32--INT8 similarity does not show that the explanation is correct: the two models share their weights up to rounding.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.84\textwidth]{figs/fig_similarity_deletion.png}
+\caption{(a) Pearson correlation of attention maps (three-seed mean, 1,000 test crops). INT8 keeps image-specific attention, and seed-to-seed values show how little independent networks share. (b) Confidence drop when the attended region is removed minus the drop for a random region of equal area. Bars show 95\% video-level bootstrap intervals (FP32); INT8 values are shown as open squares.}
+\label{fig:sim}
+\end{figure*}
+
+\subsection{Region-removal test}
+Table~\ref{tab:del} and Fig.~\ref{fig:sim}b show that removing the Grad-CAM region lowers the confidence of the predicted class far more than removing a random region of equal area (0.45 to 0.49 against 0.12 to 0.15), while removing the least attended region changes almost nothing (about 0). The accuracy after masking the top-20\% Grad-CAM region falls to 48.6 to 53.3\% in FP32 (50.0 to 54.5\% in INT8), against 82.2 to 84.7\% (FP32) and 82.3 to 83.5\% (INT8) for random regions. Grad-CAM regions are thus causally relevant for all three models, in FP32 and INT8. The CBAM spatial map of the last block is a much weaker indicator for M1: the attended-minus-random gap is 0.096 (CI 0.071 to 0.122) against 0.354 for Grad-CAM of the same model. The mean of the eight spatial maps is stronger (0.288) but still below Grad-CAM. CBAM's own maps should therefore not be presented as a faithful explanation of M1. Random smooth regions alone already lower confidence by 0.12 to 0.15 and flip 13 to 17\% of predictions, so the blur itself matters, and the test measures whether a region matters, not whether the explanation is correct.
+
+INT8 largely preserves the effect. The change in the attended-minus-random gap from FP32 to INT8 is $-$0.003 (M0) and $-$0.011 (C1), both with intervals that include zero, $-$0.017 for M1 Grad-CAM (interval excludes zero, a small weakening), $+$0.009 for the last-block CBAM map (CI $+$0.001 to $+$0.016) and $-$0.0005 for the mean of eight maps. Using the FP32 map region on the INT8 model gives nearly identical drops (0.227 to 0.465).
+
+\begin{table}[t]
+\caption{Region-removal test, FP32 (three-seed mean, 95\% CI over 100 videos). Families are not combined.}
+\label{tab:del}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{lcccc}
+\hline
+Map (model) & Attended & Random & Least att. & Att.\,$-$\,rand.\\
+\hline
+Grad-CAM (M0) & 0.481 & 0.122 & 0.012 & 0.359 [0.292, 0.429]\\
+Grad-CAM (C1) & 0.454 & 0.153 & $-$0.009 & 0.301 [0.231, 0.375]\\
+Grad-CAM (M1) & 0.488 & 0.134 & 0.008 & 0.354 [0.285, 0.424]\\
+CBAM last block (M1) & 0.230 & 0.134 & 0.010 & 0.096 [0.071, 0.122]\\
+CBAM mean of 8 (M1) & 0.422 & 0.134 & 0.015 & 0.288 [0.226, 0.348]\\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{FP32 and INT8 attention on example images}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/fig_fp32_vs_int8_cases.png}
+\caption{FP32 and INT8 attention for five test crops (M1, seed 123; overlay colours are min--max normalised per map). Rows: crop, CBAM spatial map of the last block, Grad-CAM for the predicted class. Cases were picked by fixed rules, not by eye: (a) real, correct, most confident; (b) fake, correct, most confident; (c) largest FP32--INT8 probability shift; (d) real labelled fake (wrong); (e) fake labelled real (wrong).}
+\label{fig:cases}
+\end{figure}
+Fig.~\ref{fig:cases} shows one model and one seed, so it illustrates the numbers above and does not add evidence. In all five cases the CBAM map of the INT8 model looks like that of the FP32 model (Pearson 0.989--0.998), and the maps cover the face, hair and background broadly rather than a small region. The Grad-CAM maps also agree (0.997--1.000) in four cases, including the two errors (d, e), where both precisions make the same wrong call with similar attention. Case (c) is the exception: INT8 moves the fake probability from 0.27 to 0.74 and flips a wrong FP32 call to a correct one, and the Grad-CAM map moves from the mouth to the upper face (Pearson $-$0.20) while the CBAM map barely changes (0.989). Agreement between the two precisions in (d) and (e) shows that an attention map can stay stable while the prediction is wrong, which is the reason we do not read similarity as correctness.
+
+\section{Limitations}
+Attention similarity and region-removal scores do not show that an explanation is correct: high FP32--INT8 similarity reflects shared weights, and a Grad-CAM region that matters to the model need not be the evidence a forensic analyst would trust. CBAM was not the best model, and its own spatial map is a weak indicator. Detection outside FaceForensics++ Deepfakes is poor: on Celeb-DF all models are below the always-fake baseline in accuracy. Latency comes from a shared cloud CPU with logged but uncontrolled background activity, and no edge hardware was measured. INT8 results depend on the CPU used for quantization. Only three seeds were run, the FaceForensics++ test set has 100 videos, and the intervals describe these checkpoints. We did not use quantization-aware training. Earlier cross-manipulation and c40 evaluations were not repeated with the rebuilt INT8 models and are not reported. Earlier single-run Celeb-DF figures came from checkpoints with an unrecorded seed that differ from the retrained seed-123 models, and are therefore given only in the supplementary material.
+
+\section{Conclusion}
+CBAM did not give the best detector: C1 had the highest FaceForensics++ accuracy and M1 the lowest Celeb-DF accuracy and AUC. INT8 PTQ changed FaceForensics++ accuracy by at most 0.30 points and cut single-thread CPU latency by 55 to 63\% in one session, but lowered Celeb-DF accuracy for M0 and C1 by 1.4 to 2.9 points. INT8 kept image-specific attention relative to different-image and different-seed controls, and Grad-CAM regions remained causally relevant, whereas the CBAM spatial map of M1 was only weakly faithful. Cosine similarity near 1 says nothing about attention reliability. The claims are limited to ResNet-18 detectors trained on one manipulation, three seeds and one CPU family.
+
+\section*{Acknowledgment}
+The authors thank Dr.\ Naila Marir for supervision and detailed review comments. AI use: Claude (Anthropic) assisted with running notebooks, recomputing statistics, analysis and drafting this paper, and ChatGPT and Claude assisted with the original notebook code. The authors reviewed the results and text and are responsible for the content. Reference metadata was checked against publisher and preprint records; cited papers were not re-read in full by the AI tools.
+
+\begin{thebibliography}{99}
+\footnotesize
+\bibitem{homeoffice} UK Home Office, ``Government leads global fight against deepfake threats,'' GOV.UK press release, Feb.\ 5, 2026. [Online]. Available: \url{https://www.gov.uk/government/news/government-leads-global-fight-against-deepfake-threats}
+\bibitem{iproov} iProov, ``iProov study reveals deepfake blindspot: Only 0.1\% of people can accurately detect AI-generated deepfakes,'' Business Wire press release, Feb.\ 11, 2025. [Online]. Available: \url{https://www.businesswire.com/news/home/20250211131029/en}
+\bibitem{tao} R. Tao, Z. Qin, Y. Ding, C. Tan, J. Wang, and W. Wang, ``Unlocking the potential of lightweight quantized models for deepfake detection,'' in \emph{Proc.\ IJCAI}, 2025, pp.\ 520--528, doi: 10.24963/ijcai.2025/59.
+\bibitem{lanzino} R. Lanzino, F. Fontana, A. Diko, M. R. Marini, and L. Cinque, ``Faster than lies: Real-time deepfake detection using binary neural networks,'' in \emph{Proc.\ IEEE/CVF CVPR Workshops}, 2024, pp.\ 3771--3780, doi: 10.1109/CVPRW63382.2024.00381.
+\bibitem{karathanasis} A. Karathanasis, J. Violos, and I. Kompatsiaris, ``A comparative analysis of compression and transfer learning techniques in deepfake detection models,'' \emph{Mathematics}, vol.\ 13, no.\ 5, p.\ 887, 2025, doi: 10.3390/math13050887.
+\bibitem{defakeq} X. Li, Y. Sun, Y. Zheng, Y. Ma, and K.-Y. Lam, ``DeFakeQ: Enabling real-time deepfake detection on edge devices via adaptive bidirectional quantization,'' arXiv:2604.08847, 2026.
+\bibitem{rokh} B. Rokh, A. Azarpeyvand, and A. Khanteymoori, ``A comprehensive survey on model quantization for deep neural networks in image classification,'' \emph{ACM Trans.\ Intell.\ Syst.\ Technol.}, vol.\ 14, no.\ 6, pp.\ 1--50, 2023, doi: 10.1145/3623402.
+\bibitem{kerkouri} M. A. Kerkouri, M. Tliba, A. Chetouani, and A. Bruno, ``Quantization effects on neural networks perception: How would quantization change the perceptual field of vision models?'' arXiv:2403.09939, 2024.
+\bibitem{cbam} S. Woo, J. Park, J.-Y. Lee, and I. S. Kweon, ``CBAM: Convolutional block attention module,'' in \emph{Proc.\ ECCV}, 2018, pp.\ 3--19, doi: 10.1007/978-3-030-01234-2\_1.
+\bibitem{seat} L. Hu, Y. Liu, N. Liu, M. Huai, L. Sun, and D. Wang, ``SEAT: Stable and explainable attention,'' in \emph{Proc.\ AAAI}, vol.\ 37, no.\ 11, 2023, pp.\ 12907--12915, doi: 10.1609/aaai.v37i11.26517.
+\bibitem{woerl} A.-C. Woerl, J. Disselhoff, and M. Wand, ``Initialization noise in image gradients and saliency maps,'' in \emph{Proc.\ IEEE/CVF CVPR}, 2023, pp.\ 1766--1775, doi: 10.1109/CVPR52729.2023.00176.
+\bibitem{se} J. Hu, L. Shen, and G. Sun, ``Squeeze-and-excitation networks,'' in \emph{Proc.\ IEEE/CVF CVPR}, 2018, pp.\ 7132--7141, doi: 10.1109/CVPR.2018.00745.
+\bibitem{langille} J. Langille, I. Hammad, and G. Kember, ``Quantized convolutional neural networks robustness under perturbation,'' \emph{F1000Research}, vol.\ 14, p.\ 419, 2025, doi: 10.12688/f1000research.163144.1.
+\bibitem{gradcam} R. R. Selvaraju, M. Cogswell, A. Das, R. Vedantam, D. Parikh, and D. Batra, ``Grad-CAM: Visual explanations from deep networks via gradient-based localization,'' in \emph{Proc.\ IEEE ICCV}, 2017, pp.\ 618--626, doi: 10.1109/ICCV.2017.74.
+\bibitem{quantus} A. Hedstr\"om \emph{et al.}, ``Quantus: An explainable AI toolkit for responsible evaluation of neural network explanations and beyond,'' \emph{J. Mach.\ Learn.\ Res.}, vol.\ 24, no.\ 34, pp.\ 1--11, 2023.
+\bibitem{zhu} Z. Zhu, Z. Jin, J. Zhang, B. Sobieski, P. Biecek, F. Chen, and J. Zhou, ``Faithfulness under the distribution: A new look at attribution evaluation,'' in \emph{Proc.\ ICLR}, 2026.
+\bibitem{tsigos} K. Tsigos, E. Apostolidis, S. Baxevanakis, S. Papadopoulos, and V. Mezaris, ``Towards quantitative evaluation of explainable AI methods for deepfake detection,'' in \emph{Proc.\ ACM Int.\ Workshop Multimedia AI against Disinformation (MAD)}, 2024, pp.\ 37--45, doi: 10.1145/3643491.3660292.
+\bibitem{momin} M. S. Momin, A. Sufian, D. Barman, M. Leo, C. Distante, and N. Damer, ``Explainable deepfake detection across different modalities: An overview of methods and challenges,'' \emph{Image Vis.\ Comput.}, vol.\ 163, p.\ 105738, 2025, doi: 10.1016/j.imavis.2025.105738.
+\bibitem{ffpp} A. R\"ossler, D. Cozzolino, L. Verdoliva, C. Riess, J. Thies, and M. Nie{\ss}ner, ``FaceForensics++: Learning to detect manipulated facial images,'' in \emph{Proc.\ IEEE/CVF ICCV}, 2019, pp.\ 1--11, doi: 10.1109/ICCV.2019.00009.
+\bibitem{celebdf} Y. Li, X. Yang, P. Sun, H. Qi, and S. Lyu, ``Celeb-DF: A large-scale challenging dataset for DeepFake forensics,'' in \emph{Proc.\ IEEE/CVF CVPR}, 2020, pp.\ 3204--3213, doi: 10.1109/CVPR42600.2020.00327.
+\bibitem{deepfakebench} Z. Yan, Y. Zhang, X. Yuan, S. Lyu, and B. Wu, ``DeepfakeBench: A comprehensive benchmark of deepfake detection,'' in \emph{Advances in Neural Information Processing Systems (Datasets and Benchmarks Track)}, vol.\ 36, 2023. arXiv:2307.01426.
+\bibitem{df40} Z. Yan \emph{et al.}, ``DF40: Toward next-generation deepfake detection,'' in \emph{Advances in Neural Information Processing Systems (Datasets and Benchmarks Track)}, vol.\ 37, 2024. arXiv:2406.13495.
+\bibitem{yunet} W. Wu, H. Peng, and S. Yu, ``YuNet: A tiny millisecond-level face detector,'' \emph{Mach.\ Intell.\ Res.}, vol.\ 20, no.\ 5, pp.\ 656--665, 2023, doi: 10.1007/s11633-023-1423-y.
+\bibitem{resnet} K. He, X. Zhang, S. Ren, and J. Sun, ``Deep residual learning for image recognition,'' in \emph{Proc.\ IEEE CVPR}, 2016, pp.\ 770--778, doi: 10.1109/CVPR.2016.90.
+\bibitem{rise} V. Petsiuk, A. Das, and K. Saenko, ``RISE: Randomized input sampling for explanation of black-box models,'' in \emph{Proc.\ BMVC}, 2018. arXiv:1806.07421.
+\end{thebibliography}
+
+\end{document}

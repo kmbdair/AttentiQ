@@ -1,0 +1,6 @@
+case,rule,test_index,crop,video,true_label,p_fake_fp32,p_fake_int8,pred_fp32,pred_int8,pearson_cbam_last_fp32_vs_int8,pearson_gradcam_fp32_vs_int8
+a,"real, correct (highest FP32 confidence)",481,455_frame_00041.jpg,455,real,1.1485647064546356e-06,2.5206115878972923e-06,real,real,0.9983536365026728,0.9987254559296053
+b,"fake, correct (highest FP32 confidence)",70,048_029_frame_00000.jpg,048_029,fake,1.0,1.0,fake,fake,0.9932358911326826,0.9996422078517923
+c,largest FP32-INT8 probability shift,718,647_622_frame_00620.jpg,647_622,fake,0.27114686369895935,0.7398553490638733,real,fake,0.9886511031251726,-0.20113345435043914
+d,wrong: real labelled fake (highest FP32 p_fake),928,985_frame_00304.jpg,985,real,0.9988566637039185,0.9968231916427612,fake,fake,0.9935486139497307,0.9968509727802304
+e,wrong: fake labelled real (lowest FP32 p_fake),437,289_228_frame_00463.jpg,289_228,fake,0.0003542652411852032,0.0004687729524448514,real,real,0.9978093838916259,0.9998075995388821
